@@ -1,0 +1,57 @@
+services:
+  # ------------------------------------------------------------------
+  #  FRIENDBILLY — full stack on your own server
+  #  docker compose up -d --build
+  #  App  : http://localhost:3000
+  # ------------------------------------------------------------------
+  app:
+    build: .
+    container_name: friendbilly-app
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-}
+      AUTH_SECRET: ${AUTH_SECRET:-change-me-in-production}
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+    volumes:
+      - friendbilly-storage:/app/storage
+      - friendbilly-data:/app/.data
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # ------------------------------------------------------------------
+  #  PostgreSQL — the production database
+  #  (omit this service and set DATABASE_URL to a managed provider
+  #   such as Supabase, Neon or Railway if you prefer)
+  # ------------------------------------------------------------------
+  db:
+    image: postgres:16-alpine
+    container_name: friendbilly-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-friendbilly}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-friendbilly}
+      POSTGRES_DB: ${POSTGRES_DB:-friendbilly}
+    volumes:
+      - friendbilly-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-friendbilly} -d ${POSTGRES_DB:-friendbilly}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    ports:
+      - "5432:5432"
+
+volumes:
+  friendbilly-storage:
+  friendbilly-data:
+  friendbilly-pgdata:
